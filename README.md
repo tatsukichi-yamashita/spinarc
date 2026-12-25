@@ -1,5 +1,6 @@
 # Spinarc
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25628627.svg)](https://doi.org/10.5281/zenodo.25628627)
 [![PyPI](https://img.shields.io/pypi/v/spinarc.svg)](https://pypi.org/project/spinarc/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17%20Zero--Dependency-00599C.svg)](include/spinarc/spinarc.hpp)
@@ -247,6 +248,18 @@ python3 -B tests/test_python_and_builder.py
 - [`docs/`](docs) — Trilingual (`日本語` / `English` / `中文`) interactive real-world workplace showcase powered 100% client-side by C++17 WebAssembly SIMD128 (`make pages && make pages-check`), plus [`docs/ARCHITECTURE_JA.md`](docs/ARCHITECTURE_JA.md).
 - [`tests/`](tests) — 172,966-check C++17/C11 test suite, causal/dual-gate/shadow tests, WebAssembly SIMD128 90-preset JA/EN/ZH Pages test (`tests/test_wasm_pages.mjs`), multi-ISA runner, and Python test suite.
 
-## License
+## License & Citation
 
-Apache License 2.0. See [LICENSE](LICENSE) and [CITATION.cff](CITATION.cff).
+Apache License 2.0. See [LICENSE](LICENSE) and [CITATION.cff](CITATION.cff) (Zenodo DOI: [`10.5281/zenodo.25628627`](https://doi.org/10.5281/zenodo.25628627)).
+
+```bibtex
+@software{yamashita2026spinarc,
+  author    = {Yamashita, Tatsukichi},
+  title     = {{Spinarc}: Zero-Dependency {C++17} Microsecond Tool \& Intent Router with Causal Discourse Pooling, Cross-Space Shadow Residualization, and Conformal Selective Triage},
+  version   = {1.0.0},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25628627},
+  url       = {https://doi.org/10.5281/zenodo.25628627}
+}
+```
