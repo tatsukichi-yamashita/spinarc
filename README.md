@@ -1,5 +1,6 @@
 # Spinarc
 
+[![PyPI](https://img.shields.io/pypi/v/spinarc.svg)](https://pypi.org/project/spinarc/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17%20Zero--Dependency-00599C.svg)](include/spinarc/spinarc.hpp)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20Zero--Dep-3776AB.svg)](spinarc/__init__.py)
