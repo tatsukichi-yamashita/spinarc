@@ -20,12 +20,6 @@ jobs:
           - name: linux-aarch64
             os: ubuntu-24.04-arm
             cibw_archs: aarch64
-          - name: macos-arm64
-            os: macos-latest
-            cibw_archs: arm64
-          - name: macos-x86_64
-            os: macos-latest
-            cibw_archs: x86_64
           - name: windows-amd64
             os: windows-latest
             cibw_archs: AMD64
@@ -36,7 +30,6 @@ jobs:
       CIBW_SKIP: "pp* *-musllinux_* *-win32"
       CIBW_ENVIRONMENT: "SPINARC_PORTABLE_WHEEL=1"
       CIBW_ENVIRONMENT_WINDOWS: "SPINARC_PORTABLE_WHEEL=1 CXX=g++"
-      CIBW_TEST_SKIP: "*-macosx_x86_64"
       CIBW_TEST_COMMAND: >
         python -c "import spinarc;
         r = spinarc.Router(scope_gate='bonferroni');
@@ -79,7 +72,7 @@ jobs:
           path: dist/*.tar.gz
 
   publish-pypi:
-    name: Publish to PyPI (Trusted Publishing)
+    name: Publish Linux, Windows & sdist to PyPI
     needs: [build-wheels, build-sdist]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -95,3 +88,40 @@ jobs:
           path: dist
           merge-multiple: true
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  build-and-publish-macos:
+    name: Build & Publish macOS wheels (arm64 + x86_64)
+    runs-on: macos-latest
+    env:
+      SPINARC_PORTABLE_WHEEL: "1"
+      CIBW_ARCHS_MACOS: "arm64 x86_64"
+      CIBW_BUILD: "cp312-*"
+      CIBW_SKIP: "pp*"
+      CIBW_ENVIRONMENT: "SPINARC_PORTABLE_WHEEL=1"
+      CIBW_TEST_SKIP: "*-macosx_x86_64"
+      CIBW_TEST_COMMAND: >
+        python -c "import spinarc;
+        r = spinarc.Router(scope_gate='bonferroni');
+        r.register_tools_batch(['check credit card balance', 'get local weather forecast']);
+        r.enable_lexical_shadow();
+        r.calibrate();
+        d = r.route('get weather, wait no, actually check credit card balance');
+        assert d.tools[0] == 0, d;
+        r.close()"
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: pypi
+      url: https://pypi.org/p/spinarc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v2.22.0
+        with:
+          output-dir: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          skip-existing: true
