@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Spinarc in your software or research, please cite it using this metadata."
+title: "Spinarc: Zero-Dependency C++17 Microsecond Tool & Intent Router with Causal Discourse Pooling, Cross-Space Shadow Residualization, and Conformal Selective Triage"
+type: software
+version: 1.0.0
+date-released: "2026-12-25"
+license: Apache-2.0
+url: "https://tatsukichi-yamashita.github.io/spinarc/"
+repository-code: "https://github.com/tatsukichi-yamashita/spinarc"
+authors:
+  - family-names: "Yamashita"
+    given-names: "Tatsukichi"
+keywords:
+  - semantic-routing
+  - tool-calling
+  - mcp
+  - shadow-residualization
+  - conformal-risk-control
+  - selective-prediction
+  - embedding-distillation
+  - online-unlearning
+  - simd

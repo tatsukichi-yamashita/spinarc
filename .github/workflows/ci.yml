@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install NumPy for offline builder tests
+        run: python -m pip install numpy
+      - name: CMake build & CTest
+        run: |
+          cmake -B build -DSPINARC_MARCH_NATIVE=OFF
+          cmake --build build -j
+          ctest --test-dir build --output-on-failure
+      - name: Multi-ISA & Sanitizer verification
+        run: bash tests/run_tests.sh /tmp/spinarc_ci scalar sse_baseline avx2_O3 asan_ubsan c11_header
+      - name: Python bindings, quickstart & deterministic builder tests
+        run: |
+          python -B tests/test_python_and_builder.py
+          python -B examples/quickstart_python.py
+
+  macos-arm64:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install NumPy for offline builder tests
+        run: python -m pip install numpy
+      - name: CMake build & CTest (Apple Silicon NEON)
+        run: |
+          cmake -B build
+          cmake --build build -j
+          ctest --test-dir build --output-on-failure
+      - name: Python bindings, quickstart & deterministic builder tests
+        run: |
+          python -B tests/test_python_and_builder.py
+          python -B examples/quickstart_python.py

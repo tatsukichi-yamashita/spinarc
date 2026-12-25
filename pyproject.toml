@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=64,<85", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spinarc"
+version = "1.0.0"
+description = "Spinarc: Zero-dependency C++17 / Python microsecond tool & intent router with causal discourse pooling, drift-free online unlearning, and conformal selective triage"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = []
+keywords = [
+    "semantic-routing",
+    "tool-calling",
+    "mcp",
+    "function-calling",
+    "conformal-prediction",
+    "selective-prediction",
+    "machine-unlearning",
+    "embedding-distillation",
+    "zero-copy",
+    "simd",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://tatsukichi-yamashita.github.io/spinarc/"
+Documentation = "https://tatsukichi-yamashita.github.io/spinarc/"
+Repository = "https://github.com/tatsukichi-yamashita/spinarc"
+Issues = "https://github.com/tatsukichi-yamashita/spinarc/issues"
+
+[project.optional-dependencies]
+build = ["numpy>=1.24"]
+
+[project.scripts]
+spinarc = "spinarc.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["spinarc*"]
+
+[tool.setuptools.package-data]
+spinarc = ["py.typed", "_lib/*.so", "_lib/*.dylib", "_lib/*.dll", "_data/*.spnx"]

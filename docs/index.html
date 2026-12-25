@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spinarc — 実業務ツール＆意図ルーティング体験（日本語 / English / 中文）</title>
+  <meta name="description" content="Zero-dependency C++17 / Python / WebAssembly SIMD128 operational tool & intent router. Handles mid-sentence self-corrections, unseen SKUs & error codes, multi-clause tasks, out-of-scope blocking, and sub-millisecond 1-shot learning & erasure.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true"></span>
+        <span class="brand-name">Spinarc</span>
+        <span id="brand-badge" class="brand-badge">v1.0 · Apache-2.0 · C++17 WASM SIMD128</span>
+      </div>
+
+      <div class="topbar-right">
+        <nav class="nav-links" aria-label="Primary">
+          <a id="nav-scenarios" class="nav-link" href="#scenarios-sec">6つの導入現場</a>
+          <a id="nav-demo" class="nav-link" href="#workspace-sec">実業務ライブ体験</a>
+          <a id="nav-code" class="nav-link" href="#code-sec">30秒で導入</a>
+          <a class="nav-link" href="https://github.com/tatsukichi-yamashita/spinarc" target="_blank" rel="noopener">GitHub ↗</a>
+        </nav>
+
+        <div class="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn active" data-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-lang="en">English</button>
+          <button type="button" class="lang-btn" data-lang="zh">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div id="hero-eyebrow" class="hero-eyebrow">GPU不要 · 外部API通信ゼロ · 8.28 MiB 単一辞書 · ブラウザ内C++17実機稼働中</div>
+        <h1 id="hero-title">人間の「言い直し・未知の型番・業務外雑談」を数マイクロ秒で捌く実業務ルーター</h1>
+        <p id="hero-lead" class="hero-lead"></p>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div id="kpi-engine-lbl" class="kpi-label">稼働中の実機エンジン</div>
+            <div id="kpi-engine-val" class="kpi-value">Loading WASM...</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-model-lbl" class="kpi-label">辞書サイズ（日・英・中 共通）</div>
+            <div id="kpi-model-val" class="kpi-value">8.28 MiB (60k × 256-D)</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-latency-lbl" class="kpi-label">直近の判定時間（ブラウザ実測）</div>
+            <div id="kpi-latency-val" class="kpi-value">— µs</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-privacy-lbl" class="kpi-label">外部サーバー送信データ</div>
+            <div id="kpi-privacy-val" class="kpi-value kpi-ok">0 Bytes（完全ローカル）</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scenarios-sec" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="scenario-heading">1. 現場シナリオを選ぶ（実業務5パターン）</h2>
+          <p id="scenario-sub"></p>
+        </div>
+
+        <div id="scenario-tabs" class="scenario-tabs" role="tablist" aria-label="Workplace Scenarios"></div>
+
+        <div id="workspace-sec" class="workspace-card">
+          <div class="ws-banner">
+            <div class="ws-banner-text">
+              <div class="ws-title-row">
+                <span id="ws-icon" class="ws-icon" aria-hidden="true"></span>
+                <h3 id="ws-title">Loading...</h3>
+              </div>
+              <p id="ws-summary"></p>
+            </div>
+          </div>
+
+          <div class="presets-block">
+            <div id="presets-label" class="small-label">現場でよくある発話をワンクリックで試す：</div>
+            <div id="preset-chips" class="chip-row"></div>
+          </div>
+
+          <div class="controls-strip">
+            <div class="control-item">
+              <span id="shadow-toggle-lbl" class="control-label">未知識別子補完（Lexical Shadow）</span>
+              <button id="shadow-toggle-btn" type="button" class="toggle-btn active" aria-pressed="true">ON</button>
+            </div>
+
+            <div class="control-item">
+              <label id="gate-lbl" class="control-label" for="gate-select">業務外ブロック方式：</label>
+              <select id="gate-select" class="select-ctrl">
+                <option id="opt-gate-bonf" value="2">Bonferroni</option>
+                <option id="opt-gate-energy" value="0">Energy</option>
+                <option id="opt-gate-proto" value="1">Prototype</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="query-bar">
+            <input id="query-input" type="text" class="query-input" autocomplete="off" spellcheck="false">
+            <button id="route-btn" type="button" class="primary-btn">判定する</button>
+          </div>
+
+          <div class="workspace-grid">
+            <div class="panel decision-panel">
+              <div class="panel-head">
+                <h4 id="decision-card-title">リアルタイム判定結果</h4>
+                <span id="route-us-pill" class="mono-pill">— µs</span>
+              </div>
+
+              <div id="action-banner" class="action-banner action-shortlist">
+                <div class="action-top">
+                  <span id="action-badge" class="action-badge">SHORTLIST</span>
+                  <span id="savings-pill" class="savings-pill"></span>
+                </div>
+                <div id="action-title" class="action-title"></div>
+                <p id="action-desc" class="action-desc"></p>
+              </div>
+
+              <div class="guards-box">
+                <div id="guards-heading" class="small-label">作動した安全ガード・判定理由：</div>
+                <div id="guards-list" class="guards-list"></div>
+              </div>
+
+              <div id="npc-box" class="npc-box hidden">
+                <div class="npc-box-top">
+                  <span id="npc-dialog-heading" class="npc-heading">ゲーム内NPC応答プレビュー</span>
+                  <div class="npc-top-actions">
+                    <span id="npc-speaker-pill" class="npc-speaker-pill"></span>
+                    <button id="npc-reroll-btn" type="button" class="npc-reroll-btn">🎲 別パターンの台詞</button>
+                  </div>
+                </div>
+                <div id="npc-line" class="npc-line"></div>
+                <div class="npc-hook-row">
+                  <span id="npc-hook-lbl" class="npc-hook-lbl">C++ Engine Dispatch:</span>
+                  <code id="npc-hook-code" class="npc-hook-code"></code>
+                </div>
+              </div>
+
+              <div id="clauses-box" class="clauses-box hidden">
+                <div id="clauses-heading" class="clauses-title">複合依頼の自動分解</div>
+                <p id="clauses-desc" class="clauses-sub"></p>
+                <div id="clauses-spans" class="clauses-spans"></div>
+                <div class="clauses-union-row">
+                  <span id="clauses-union-lbl" class="small-label">合算ショートリスト：</span>
+                  <div id="clauses-tools" class="clauses-tools"></div>
+                </div>
+              </div>
+
+              <div class="bars-block">
+                <div id="all-tools-heading" class="small-label">登録ツール全件のスコア内訳</div>
+                <div id="tool-bars" class="tool-bars"></div>
+              </div>
+
+              <div id="telemetry-footer" class="telemetry-footer"></div>
+            </div>
+
+            <div class="panel ops-panel">
+              <div class="panel-head">
+                <h4 id="ops-card-title">現場での 1-Shot 追加学習 ＆ 即時忘却</h4>
+                <button id="reset-scenario-btn" type="button" class="ghost-btn">初期状態に戻す</button>
+              </div>
+              <p id="ops-card-desc" class="ops-desc"></p>
+
+              <button id="sample-teach-btn" type="button" class="sample-btn">💡 この現場の追加フレーズ例を入力</button>
+
+              <div class="teach-form">
+                <select id="teach-tool-select" class="select-ctrl full-width" aria-label="Target workplace tool"></select>
+                <input id="teach-input" type="text" class="query-input compact" autocomplete="off">
+                <button id="teach-btn" type="button" class="primary-btn full-width">+ 1-Shot 学習</button>
+              </div>
+
+              <div id="cert-banner" class="cert-banner hidden"></div>
+
+              <div class="ledger-block">
+                <div id="learned-list-heading" class="small-label">現場で追加した学習レコード</div>
+                <div id="learned-list" class="learned-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="code-sec" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="code-section-title">2. 既存のエージェントや業務システムへ30秒で組み込む</h2>
+          <p id="code-section-sub"></p>
+        </div>
+
+        <div class="code-card">
+          <div class="code-tabs">
+            <button id="code-tab-py" type="button" class="code-tab active" data-codelang="python">Python</button>
+            <button id="code-tab-cpp" type="button" class="code-tab" data-codelang="cpp">C++17</button>
+          </div>
+          <pre class="code-pre"><code id="code-view"></code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Spinarc v1.0 · Zero-Dependency C++17 / C11 / Python / WebAssembly SIMD128 Engine</span>
+      <span><a class="nav-link" href="https://github.com/tatsukichi-yamashita/spinarc" target="_blank" rel="noopener">GitHub Repository</a> · Apache-2.0 License</span>
+    </div>
+  </footer>
+
+  <script src="./data/scenarios.js"></script>
+  <script src="./wasm/spinarc.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

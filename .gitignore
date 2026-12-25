@@ -1,0 +1,12 @@
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*.so
+*.dylib
+*.dll
+spinarc/_lib/
+spinarc/_data/
+docs/artifacts/
+.DS_Store
