@@ -19,7 +19,13 @@ def _compile_shared_lib(root: Path, out_so: Path) -> None:
     src = root / "src" / "c_api.cpp"
     portable = os.environ.get("SPINARC_PORTABLE_WHEEL") == "1"
     portable_isa = os.environ.get("SPINARC_PORTABLE_ISA", "avx2").lower()
+    archflags = os.environ.get("ARCHFLAGS", "").split()
     machine = platform.machine().lower()
+    if "-arch" in archflags:
+        if "x86_64" in archflags and "arm64" not in archflags:
+            machine = "x86_64"
+        elif "arm64" in archflags and "x86_64" not in archflags:
+            machine = "arm64"
     is_x86_64 = machine in ("x86_64", "amd64")
 
     if os.name == "nt" and shutil.which("cl") and not os.environ.get("CXX"):
@@ -41,6 +47,8 @@ def _compile_shared_lib(root: Path, out_so: Path) -> None:
         flags[4:4] = ["-static-libgcc", "-static-libstdc++", "-Wl,-Bstatic", "-lpthread", "-Wl,-Bdynamic"]
     else:
         flags[4:4] = ["-fPIC", "-pthread"]
+        if platform.system() == "Darwin" and archflags:
+            flags[4:4] = archflags
 
     if not portable:
         flags.insert(2, "-march=native")
