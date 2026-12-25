@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from setuptools import setup
 from setuptools.command.build_py import build_py
+from setuptools.dist import Distribution
 
 DEFAULT_MODEL_NAME = "spinarc_v1_4teacher_fusion.spnx"
 cmdclass: dict[str, type] = {}
@@ -44,7 +45,8 @@ def _compile_shared_lib(root: Path, out_so: Path) -> None:
         "-shared", f"-I{inc}", str(src), "-o", str(out_so),
     ]
     if os.name == "nt":
-        flags[4:4] = ["-static-libgcc", "-static-libstdc++", "-Wl,-Bstatic", "-lpthread", "-Wl,-Bdynamic"]
+        flags[4:4] = ["-static", "-static-libgcc", "-static-libstdc++"]
+        flags.append("-lpthread")
     else:
         flags[4:4] = ["-fPIC", "-pthread"]
         if platform.system() == "Darwin" and archflags:
@@ -96,4 +98,9 @@ except ImportError:
     pass
 
 
-setup(cmdclass=cmdclass)
+class BinaryDistribution(Distribution):
+    def has_ext_modules(self) -> bool:
+        return True
+
+
+setup(cmdclass=cmdclass, distclass=BinaryDistribution)

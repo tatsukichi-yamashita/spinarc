@@ -33,7 +33,7 @@ jobs:
       SPINARC_PORTABLE_WHEEL: "1"
       CIBW_ARCHS: ${{ matrix.cibw_archs }}
       CIBW_BUILD: "cp312-*"
-      CIBW_SKIP: "*-musllinux_* *-win32"
+      CIBW_SKIP: "pp* *-musllinux_* *-win32"
       CIBW_ENVIRONMENT: "SPINARC_PORTABLE_WHEEL=1"
       CIBW_ENVIRONMENT_WINDOWS: "SPINARC_PORTABLE_WHEEL=1 CXX=g++"
       CIBW_TEST_SKIP: "*-macosx_x86_64"
@@ -43,7 +43,7 @@ jobs:
         r.register_tools_batch(['check credit card balance', 'get local weather forecast']);
         r.enable_lexical_shadow();
         r.calibrate();
-        d = r.route('get weather — wait no, actually check credit card balance');
+        d = r.route('get weather, wait no, actually check credit card balance');
         assert d.tools[0] == 0, d;
         r.close()"
     steps:
