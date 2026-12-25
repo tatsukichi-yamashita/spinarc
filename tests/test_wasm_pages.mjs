@@ -80,6 +80,9 @@ async function main() {
   assert.ok(fs.existsSync(path.join(ROOT, "docs/.nojekyll")), "docs/.nojekyll missing");
   assert.ok(fs.existsSync(path.join(ROOT, "docs/styles.css")), "docs/styles.css missing");
   assert.ok(fs.existsSync(path.join(ROOT, "docs/favicon.svg")), "docs/favicon.svg missing");
+  assert.ok(fs.existsSync(path.join(ROOT, "docs/og-card.png")), "docs/og-card.png missing");
+  assert.ok(htmlSrc.includes('property="og:image" content="https://tatsukichi-yamashita.github.io/spinarc/og-card.png"'), "Missing og:image tag");
+  assert.ok(htmlSrc.includes('name="twitter:card" content="summary_large_image"'), "Missing twitter:card summary_large_image");
 
   for (const lang of ["ja", "en", "zh"]) {
     assert.ok(UI_STRINGS[lang], `Missing UI_STRINGS.${lang}`);

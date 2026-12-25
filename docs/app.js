@@ -1,4 +1,4 @@
-/* Spinarc v1.0 — Trilingual Real-World Workplace Playground (100% Client-Side C++17 WebAssembly SIMD128) */
+/* Spinarc v1.0 — Precision Interactive Triage Console (100% Client-Side C++17 WebAssembly SIMD128) */
 (function () {
   "use strict";
 
@@ -14,6 +14,8 @@
   const FLAG_NEGATION = 1 << 6;
   const FLAG_ARGS_UNRESOLVED = 1 << 7;
 
+  const DEFAULT_VISIBLE_TOOLS = 4;
+
   const state = {
     lang: detectInitialLang(),
     scenarioIdx: 0,
@@ -27,6 +29,8 @@
     shadowOn: true,
     gateMode: 2,
     taughtRecords: [],
+    showAllTools: false,
+    lastDecision: null,
     lastNpcBucket: "",
     lastNpcQuery: "",
     npcStreak: 0,
@@ -88,7 +92,6 @@
   }
 
   async function fetchTableBytes() {
-    // 1. Prefer gzipped .spnx.gz (6.73 MiB) decompressed natively in browser via DecompressionStream('gzip')
     if (typeof DecompressionStream !== "undefined") {
       try {
         const res = await fetch("./artifacts/spinarc_v1_4teacher_fusion.spnx.gz");
@@ -99,7 +102,6 @@
         }
       } catch (_) {}
     }
-    // 2. Fallback to raw .spnx (supports running http.server from repo root without running `make pages`)
     for (const url of ["./artifacts/spinarc_v1_4teacher_fusion.spnx", "../artifacts/spinarc_v1_4teacher_fusion.spnx"]) {
       try {
         const res = await fetch(url);
@@ -107,6 +109,16 @@
       } catch (_) {}
     }
     throw new Error("Could not load spinarc_v1_4teacher_fusion.spnx(.gz)");
+  }
+
+  function syncDrawerDefault() {
+    const sc = SCENARIOS[state.scenarioIdx];
+    const drawer = $("ops-drawer");
+    if (window.innerWidth > 960) {
+      drawer.open = true;
+    } else {
+      drawer.open = sc.id === "clinic" || state.taughtRecords.length > 0;
+    }
   }
 
   function rebuildScenarioRouter(keepCustomRecords) {
@@ -123,6 +135,7 @@
       state.shadowOn = Boolean(sc.defaultShadow);
       state.gateMode = sc.defaultGate ?? 2;
       state.taughtRecords = [];
+      state.showAllTools = false;
       $("cert-banner").classList.add("hidden");
     }
 
@@ -153,6 +166,7 @@
     M._spn_wasm_router_seed_risk_audit(r, 39, 0.96, 1, 0.55);
 
     syncControlsUI();
+    syncDrawerDefault();
     renderTeachDropdown();
     renderLedger();
   }
@@ -163,39 +177,40 @@
     document.title = t.pageTitle;
 
     $("brand-badge").textContent = t.brandBadge;
-    $("nav-scenarios").textContent = t.navScenarios;
     $("nav-demo").textContent = t.navDemo;
     $("nav-code").textContent = t.navCode;
 
-    $("hero-eyebrow").textContent = t.heroEyebrow;
     $("hero-title").textContent = t.heroTitle;
     $("hero-lead").textContent = t.heroLead;
 
-    $("kpi-engine-lbl").textContent = t.kpiEngineLbl;
     $("kpi-model-lbl").textContent = t.kpiModelLbl;
+    $("kpi-model-val").textContent = t.kpiModelVal;
     $("kpi-latency-lbl").textContent = t.kpiLatencyLbl;
-    $("kpi-privacy-lbl").textContent = t.kpiPrivacyLbl;
     $("kpi-privacy-val").textContent = t.kpiPrivacyVal;
     if (state.wasm) {
-      const ver = state.wasm.UTF8ToString(state.wasm._spn_wasm_version());
-      $("kpi-engine-val").textContent = `${t.readyEngine} (${ver})`;
+      $("kpi-engine-val").textContent = t.readyEngine;
     } else {
       $("kpi-engine-val").textContent = t.loadingModel;
     }
 
-    $("scenario-heading").textContent = t.scenarioHeading;
-    $("scenario-sub").textContent = t.scenarioSub;
     $("presets-label").textContent = t.presetsLabel;
     $("shadow-toggle-lbl").textContent = t.shadowToggleLbl;
+    $("shadow-demo-hint").textContent = t.shadowDemoHint;
     $("gate-lbl").textContent = t.gateLbl;
     $("opt-gate-energy").textContent = t.gateEnergy;
     $("opt-gate-proto").textContent = t.gateProto;
     $("opt-gate-bonf").textContent = t.gateBonf;
 
     $("query-input").placeholder = t.inputPlaceholder;
+    $("clear-query-btn").setAttribute("aria-label", t.clearInputLbl);
+    $("clear-query-btn").title = t.clearInputLbl;
     $("route-btn").textContent = t.routeBtn;
+
     $("decision-card-title").textContent = t.decisionCardTitle;
-    $("guards-heading").textContent = t.guardsHeading;
+    $("step-direct-lbl").textContent = t.stepDirectLbl;
+    $("step-shortlist-lbl").textContent = t.stepShortlistLbl;
+    $("step-abstain-lbl").textContent = t.stepAbstainLbl;
+
     $("all-tools-heading").textContent = t.allToolsHeading;
     $("clauses-heading").textContent = t.clausesHeading;
     $("clauses-desc").textContent = t.clausesDesc;
@@ -215,6 +230,11 @@
     $("code-section-sub").textContent = t.codeSectionSub;
     $("code-tab-py").textContent = t.pythonTab;
     $("code-tab-cpp").textContent = t.cppTab;
+    $("copy-code-btn").textContent = t.copyBtn;
+
+    document.querySelectorAll(".install-copy-tag").forEach((el) => {
+      el.textContent = t.copyBtn;
+    });
 
     document.querySelectorAll(".lang-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.lang === state.lang);
@@ -230,6 +250,19 @@
     sb.setAttribute("aria-pressed", state.shadowOn ? "true" : "false");
     sb.textContent = state.shadowOn ? t.shadowOn : t.shadowOff;
     $("gate-select").value = String(state.gateMode);
+    syncShadowHint();
+  }
+
+  function syncShadowHint() {
+    const sc = SCENARIOS[state.scenarioIdx];
+    const activePreset = sc.presets[state.lang] && sc.presets[state.lang][state.presetIdx];
+    const isShadowPreset = Boolean(activePreset && activePreset.shadowDemo);
+    $("shadow-demo-hint").classList.toggle("hidden", !isShadowPreset);
+  }
+
+  function syncClearButton() {
+    const hasVal = $("query-input").value.length > 0;
+    $("clear-query-btn").classList.toggle("hidden", !hasVal);
   }
 
   function renderScenarioTabs() {
@@ -242,23 +275,25 @@
       btn.className = "scenario-tab" + (idx === state.scenarioIdx ? " active" : "");
       btn.setAttribute("aria-selected", idx === state.scenarioIdx ? "true" : "false");
 
-      const top = document.createElement("span");
-      top.className = "st-top";
-      top.textContent = `${sc.icon} ${sc.badge[state.lang]}`;
+      const ic = document.createElement("span");
+      ic.className = "st-icon";
+      ic.setAttribute("aria-hidden", "true");
+      ic.textContent = sc.icon;
 
-      const title = document.createElement("span");
-      title.className = "st-title";
-      title.textContent = sc.title[state.lang];
+      const lbl = document.createElement("span");
+      lbl.textContent = sc.badge[state.lang];
 
-      btn.appendChild(top);
-      btn.appendChild(title);
+      btn.appendChild(ic);
+      btn.appendChild(lbl);
       btn.addEventListener("click", () => {
+        if (state.scenarioIdx === idx) return;
         state.scenarioIdx = idx;
         state.presetIdx = 0;
         renderScenarioTabs();
         renderScenarioBannerAndPresets();
         rebuildScenarioRouter(false);
         selectPreset(0);
+        btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
       });
       wrap.appendChild(btn);
     });
@@ -277,7 +312,8 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "preset-chip" + (idx === state.presetIdx ? " active" : "");
-      chip.textContent = p.tag;
+      // Strip decorative leading emoji clutter from chip tags while preserving clean readable label
+      chip.textContent = p.tag.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}]\uFE0F?\s*/u, "");
       chip.title = p.text;
       chip.addEventListener("click", () => selectPreset(idx));
       chipsWrap.appendChild(chip);
@@ -290,9 +326,11 @@
     if (!presets[idx]) idx = 0;
     state.presetIdx = idx;
     $("query-input").value = presets[idx].text;
+    syncClearButton();
     document.querySelectorAll(".preset-chip").forEach((c, i) => {
       c.classList.toggle("active", i === idx);
     });
+    syncShadowHint();
     runLiveRoute();
   }
 
@@ -333,7 +371,7 @@
       const toolLabel = toolObj ? toolObj.label[state.lang] : rec.toolKey;
 
       const meta = document.createElement("span");
-      meta.className = "ledger-meta";
+      meta.className = "ledger-meta tabular";
       meta.textContent = `#${rec.exampleId} → ${toolLabel} (${rec.elapsedUs} µs)`;
 
       const btn = document.createElement("button");
@@ -355,142 +393,27 @@
     });
   }
 
-  function runLiveRoute() {
-    if (!state.wasm || !state.routerHandle) return;
-    const text = $("query-input").value.trim();
-    if (!text) return;
-
-    const dec = callJson(state.wasm._spn_wasm_router_route_json, [state.routerHandle, text]);
-    if (!dec.ok) return;
-
+  function renderToolBars(dec) {
     const t = UI[state.lang];
-    const usStr = `${dec.routeUs.toFixed(1)} µs`;
-    $("kpi-latency-val").textContent = usStr;
-    $("route-us-pill").textContent = usStr;
-
-    // 1. Action Banner
-    const banner = $("action-banner");
-    banner.classList.remove("action-direct", "action-shortlist", "action-abstain");
-    $("action-badge").textContent = dec.action;
-
-    if (dec.action === "DIRECT") {
-      banner.classList.add("action-direct");
-      $("action-title").textContent = t.actionDirectTitle;
-      $("action-desc").textContent = t.actionDirectDesc;
-      $("savings-pill").textContent = `${t.tokenSavedLabel}: ${t.llmBypassValue}`;
-    } else if (dec.action === "SHORTLIST") {
-      banner.classList.add("action-shortlist");
-      $("action-title").textContent = t.actionShortlistTitle;
-      $("action-desc").textContent = t.actionShortlistDesc;
-      const kept = dec.shortlist.length;
-      const tot = dec.totalTools || 1;
-      const pct = Math.max(0, Math.round(((tot - kept) / tot) * 100));
-      $("savings-pill").textContent = `${t.tokenSavedLabel}: ${tot} → ${kept} (-${pct}%)`;
-    } else {
-      banner.classList.add("action-abstain");
-      $("action-title").textContent = t.actionAbstainTitle;
-      $("action-desc").textContent = t.actionAbstainDesc;
-      $("savings-pill").textContent = `${t.tokenSavedLabel}: ${t.llmBypassValue}`;
-    }
-
-    // 2. Active Safety Guards
-    const guardsWrap = $("guards-list");
-    guardsWrap.innerHTML = "";
-    const pushGuard = (label, cls) => {
-      const sp = document.createElement("span");
-      sp.className = "guard-pill" + (cls ? ` ${cls}` : "");
-      sp.textContent = label;
-      guardsWrap.appendChild(sp);
-    };
-
-    if (dec.action === "DIRECT") {
-      pushGuard(t.guardDirectOk, "ok");
-    } else {
-      if (dec.flags & FLAG_OUT_OF_SCOPE) pushGuard(t.guardOutOfScope, "warn");
-      if (dec.flags & FLAG_NEGATION) pushGuard(t.guardNegation, "warn");
-      if (dec.flags & FLAG_ARGS_UNRESOLVED) {
-        const topId = dec.shortlist[0] ? dec.shortlist[0].id : -1;
-        const topMeta = state.idToTool.get(topId);
-        if (topMeta && ((topMeta.flags & 1) || topMeta.converseOf >= 0)) {
-          pushGuard(t.guardSameTypeArgs, "warn");
-        }
-        pushGuard(t.guardRequiresArgs, "");
-      }
-      if ((dec.flags & FLAG_LOW_CONFIDENCE) && !(dec.flags & (FLAG_ARGS_UNRESOLVED | FLAG_NEGATION | FLAG_OUT_OF_SCOPE))) {
-        pushGuard(t.guardLowConf, "");
-      }
-      if (dec.flags & FLAG_WARMUP) pushGuard(t.guardWarmup, "");
-    }
-
-    // 2b. Live Game NPC Dialogue Bubble & C++ Engine Dispatch (when scenario has npcMeta)
-    const sc = SCENARIOS[state.scenarioIdx];
-    const npcBox = $("npc-box");
-    if (sc.npcMeta) {
-      npcBox.classList.remove("hidden");
-      $("npc-speaker-pill").textContent = `🗣️ ${sc.npcMeta.speaker[state.lang]}`;
-      let pool = [];
-      let hook = "";
-      let bucketKey = "ABSTAIN";
-      if (dec.action === "ABSTAIN") {
-        pool = sc.npcMeta.abstainReplies ? sc.npcMeta.abstainReplies[state.lang] : [sc.npcMeta.abstainReply[state.lang]];
-        hook = sc.npcMeta.abstainHook;
-      } else {
-        const topId = dec.shortlist[0] ? dec.shortlist[0].id : (dec.ranked[0] ? dec.ranked[0].id : -1);
-        const topTool = state.idToTool.get(topId);
-        bucketKey = topTool ? topTool.key : "NONE";
-        pool = (topTool && topTool.npcReplies)
-          ? topTool.npcReplies[state.lang]
-          : ((topTool && topTool.npcReply) ? [topTool.npcReply[state.lang]] : []);
-        hook = (topTool && topTool.engineHook) ? topTool.engineHook : "";
-      }
-      if (bucketKey === state.lastNpcBucket && text !== state.lastNpcQuery) {
-        state.npcStreak += 1;
-      } else if (bucketKey !== state.lastNpcBucket) {
-        state.npcStreak = 0;
-      }
-      state.lastNpcBucket = bucketKey;
-      state.lastNpcQuery = text;
-      state.npcPool = pool || [];
-      //Escalating intents (bargain_haggle / taunt_hostile) start at index 0 -> 1 -> 2 on consecutive utterances;
-      //other intents pick deterministically by text hash + streak so varied phrasings naturally surface varied lines.
-      const isEscalating = bucketKey === "bargain_haggle" || bucketKey === "taunt_hostile";
-      const baseIdx = isEscalating ? 0 : (state.npcPool.length > 0 ? hashText(text) % state.npcPool.length : 0);
-      state.npcPoolIdx = state.npcPool.length > 0 ? (baseIdx + state.npcStreak) % state.npcPool.length : 0;
-      updateNpcBubbleLine();
-      $("npc-hook-code").textContent = hook;
-    } else {
-      npcBox.classList.add("hidden");
-    }
-
-    // 3. Multi-Clause Box (shown automatically whenever 2+ sub-clauses are detected)
-    const cbox = $("clauses-box");
-    if (dec.clauses && dec.clauses.spans && dec.clauses.spans.length >= 2 && !dec.clauses.abstained) {
-      cbox.classList.remove("hidden");
-      const spansWrap = $("clauses-spans");
-      spansWrap.innerHTML = "";
-      dec.clauses.spans.forEach((spText, idx) => {
-        const d = document.createElement("div");
-        d.className = "clause-span-item";
-        d.textContent = `#${idx + 1}: “${spText}”`;
-        spansWrap.appendChild(d);
-      });
-      const toolsWrap = $("clauses-tools");
-      toolsWrap.innerHTML = "";
-      dec.clauses.tools.forEach((ct) => {
-        const meta = state.idToTool.get(ct.id);
-        const pill = document.createElement("span");
-        pill.className = "clause-tool-pill";
-        pill.textContent = `${meta ? meta.label[state.lang] : ct.key} (${(ct.maxProb * 100).toFixed(1)}%)`;
-        toolsWrap.appendChild(pill);
-      });
-    } else {
-      cbox.classList.add("hidden");
-    }
-
-    // 4. Full Catalog Score Bars
     const barsWrap = $("tool-bars");
+    const toggleBtn = $("toggle-tools-btn");
     barsWrap.innerHTML = "";
-    dec.ranked.forEach((item) => {
+
+    const total = dec.ranked.length;
+    const visibleItems = state.showAllTools
+      ? dec.ranked
+      : dec.ranked.filter((item, idx) => idx < DEFAULT_VISIBLE_TOOLS || item.selected);
+
+    if (total > visibleItems.length || (state.showAllTools && total > DEFAULT_VISIBLE_TOOLS)) {
+      toggleBtn.classList.remove("hidden");
+      toggleBtn.textContent = state.showAllTools
+        ? t.collapseTools
+        : t.showAllTools.replace("{n}", String(total));
+    } else {
+      toggleBtn.classList.add("hidden");
+    }
+
+    visibleItems.forEach((item) => {
       const meta = state.idToTool.get(item.id);
       const humanName = meta ? meta.label[state.lang] : item.key;
       const pct = Math.min(100, Math.max(0, item.prob * 100));
@@ -519,7 +442,7 @@
       stTag.className = "tool-status-tag " + (item.selected ? "tag-kept" : "tag-pruned");
       stTag.textContent = isDirectTop ? t.directTag : (item.selected ? t.selectedTag : t.prunedTag);
       const pr = document.createElement("span");
-      pr.className = "tool-prob";
+      pr.className = "tool-prob tabular";
       pr.textContent = `${pct.toFixed(1)}%`;
       right.appendChild(stTag);
       right.appendChild(pr);
@@ -538,8 +461,148 @@
       row.appendChild(track);
       barsWrap.appendChild(row);
     });
+  }
 
-    // 5. Compact Telemetry Footer
+  function runLiveRoute() {
+    if (!state.wasm || !state.routerHandle) return;
+    const text = $("query-input").value.trim();
+    if (!text) return;
+
+    const dec = callJson(state.wasm._spn_wasm_router_route_json, [state.routerHandle, text]);
+    if (!dec.ok) return;
+    state.lastDecision = dec;
+
+    const t = UI[state.lang];
+    const usStr = `${dec.routeUs.toFixed(1)} µs`;
+    $("kpi-latency-val").textContent = usStr;
+    $("route-us-pill").textContent = usStr;
+
+    // 1. 3-Way Visual Triage Strip
+    $("step-direct").classList.toggle("active", dec.action === "DIRECT");
+    $("step-shortlist").classList.toggle("active", dec.action === "SHORTLIST");
+    $("step-abstain").classList.toggle("active", dec.action === "ABSTAIN");
+
+    // 2. Action Banner
+    const banner = $("action-banner");
+    banner.classList.remove("action-direct", "action-shortlist", "action-abstain");
+    $("action-badge").textContent = dec.action;
+
+    if (dec.action === "DIRECT") {
+      banner.classList.add("action-direct");
+      $("action-title").textContent = t.actionDirectTitle;
+      $("action-desc").textContent = t.actionDirectDesc;
+      $("savings-pill").textContent = t.llmBypassValue;
+    } else if (dec.action === "SHORTLIST") {
+      banner.classList.add("action-shortlist");
+      $("action-title").textContent = t.actionShortlistTitle;
+      $("action-desc").textContent = t.actionShortlistDesc;
+      const kept = dec.shortlist.length;
+      const tot = dec.totalTools || 1;
+      const pct = Math.max(0, Math.round(((tot - kept) / tot) * 100));
+      $("savings-pill").textContent = `${t.tokenSavedLabel}: ${tot} → ${kept} (-${pct}%)`;
+    } else {
+      banner.classList.add("action-abstain");
+      $("action-title").textContent = t.actionAbstainTitle;
+      $("action-desc").textContent = t.actionAbstainDesc;
+      $("savings-pill").textContent = t.llmBypassValue;
+    }
+
+    // 3. Active Safety Guards
+    const guardsWrap = $("guards-list");
+    guardsWrap.innerHTML = "";
+    const pushGuard = (label, cls) => {
+      const sp = document.createElement("span");
+      sp.className = "guard-pill" + (cls ? ` ${cls}` : "");
+      sp.textContent = label;
+      guardsWrap.appendChild(sp);
+    };
+
+    if (dec.action === "DIRECT") {
+      pushGuard(t.guardDirectOk, "ok");
+    } else {
+      if (dec.flags & FLAG_OUT_OF_SCOPE) pushGuard(t.guardOutOfScope, "warn");
+      if (dec.flags & FLAG_NEGATION) pushGuard(t.guardNegation, "warn");
+      if (dec.flags & FLAG_ARGS_UNRESOLVED) {
+        const topId = dec.shortlist[0] ? dec.shortlist[0].id : -1;
+        const topMeta = state.idToTool.get(topId);
+        if (topMeta && ((topMeta.flags & 1) || topMeta.converseOf >= 0)) {
+          pushGuard(t.guardSameTypeArgs, "warn");
+        }
+        pushGuard(t.guardRequiresArgs, "");
+      }
+      if ((dec.flags & FLAG_LOW_CONFIDENCE) && !(dec.flags & (FLAG_ARGS_UNRESOLVED | FLAG_NEGATION | FLAG_OUT_OF_SCOPE))) {
+        pushGuard(t.guardLowConf, "");
+      }
+      if (dec.flags & FLAG_WARMUP) pushGuard(t.guardWarmup, "");
+    }
+
+    // 4. Hero Game NPC Dialogue Bubble & C++ Engine Dispatch
+    const sc = SCENARIOS[state.scenarioIdx];
+    const npcBox = $("npc-box");
+    if (sc.npcMeta) {
+      npcBox.classList.remove("hidden");
+      $("npc-speaker-pill").textContent = sc.npcMeta.speaker[state.lang];
+      let pool = [];
+      let hook = "";
+      let bucketKey = "ABSTAIN";
+      if (dec.action === "ABSTAIN") {
+        pool = sc.npcMeta.abstainReplies ? sc.npcMeta.abstainReplies[state.lang] : [sc.npcMeta.abstainReply[state.lang]];
+        hook = sc.npcMeta.abstainHook;
+      } else {
+        const topId = dec.shortlist[0] ? dec.shortlist[0].id : (dec.ranked[0] ? dec.ranked[0].id : -1);
+        const topTool = state.idToTool.get(topId);
+        bucketKey = topTool ? topTool.key : "NONE";
+        pool = (topTool && topTool.npcReplies)
+          ? topTool.npcReplies[state.lang]
+          : ((topTool && topTool.npcReply) ? [topTool.npcReply[state.lang]] : []);
+        hook = (topTool && topTool.engineHook) ? topTool.engineHook : "";
+      }
+      if (bucketKey === state.lastNpcBucket && text !== state.lastNpcQuery) {
+        state.npcStreak += 1;
+      } else if (bucketKey !== state.lastNpcBucket) {
+        state.npcStreak = 0;
+      }
+      state.lastNpcBucket = bucketKey;
+      state.lastNpcQuery = text;
+      state.npcPool = pool || [];
+      const isEscalating = bucketKey === "bargain_haggle" || bucketKey === "taunt_hostile";
+      const baseIdx = isEscalating ? 0 : (state.npcPool.length > 0 ? hashText(text) % state.npcPool.length : 0);
+      state.npcPoolIdx = state.npcPool.length > 0 ? (baseIdx + state.npcStreak) % state.npcPool.length : 0;
+      updateNpcBubbleLine();
+      $("npc-hook-code").textContent = hook;
+    } else {
+      npcBox.classList.add("hidden");
+    }
+
+    // 5. Multi-Clause Box
+    const cbox = $("clauses-box");
+    if (dec.clauses && dec.clauses.spans && dec.clauses.spans.length >= 2 && !dec.clauses.abstained) {
+      cbox.classList.remove("hidden");
+      const spansWrap = $("clauses-spans");
+      spansWrap.innerHTML = "";
+      dec.clauses.spans.forEach((spText, idx) => {
+        const d = document.createElement("div");
+        d.className = "clause-span-item";
+        d.textContent = `#${idx + 1}: “${spText}”`;
+        spansWrap.appendChild(d);
+      });
+      const toolsWrap = $("clauses-tools");
+      toolsWrap.innerHTML = "";
+      dec.clauses.tools.forEach((ct) => {
+        const meta = state.idToTool.get(ct.id);
+        const pill = document.createElement("span");
+        pill.className = "clause-tool-pill tabular";
+        pill.textContent = `${meta ? meta.label[state.lang] : ct.key} (${(ct.maxProb * 100).toFixed(1)}%)`;
+        toolsWrap.appendChild(pill);
+      });
+    } else {
+      cbox.classList.add("hidden");
+    }
+
+    // 6. Candidate Tool Score Bars (Top-4 + Expand)
+    renderToolBars(dec);
+
+    // 7. Compact Telemetry Footer
     $("telemetry-footer").textContent = t.telemetryRow
       .replace("{hits}", String(dec.hits))
       .replace("{features}", String(dec.features))
@@ -569,10 +632,11 @@
 
     const cb = $("cert-banner");
     cb.classList.remove("hidden");
-    cb.textContent = `${UI[state.lang].certBannerPrefix} learn(#${res.exampleId}) in ${res.elapsedUs.toFixed(1)} µs · active examples = ${res.totalExamples}`;
+    cb.textContent = `${UI[state.lang].certBannerPrefix} learn(#${res.exampleId}) in ${res.elapsedUs.toFixed(1)} µs · active = ${res.totalExamples}`;
 
     renderLedger();
     $("query-input").value = text;
+    syncClearButton();
     document.querySelectorAll(".preset-chip").forEach((c) => c.classList.remove("active"));
     runLiveRoute();
   }
@@ -585,7 +649,7 @@
     state.taughtRecords = state.taughtRecords.filter((r) => r.exampleId !== exampleId);
     const cb = $("cert-banner");
     cb.classList.remove("hidden");
-    cb.textContent = `${UI[state.lang].certBannerPrefix} unlearn(#${exampleId}) + compact() in ${res.elapsedUs.toFixed(1)} µs · |W - W*| ≤ ${Number(res.certificate).toExponential(2)}`;
+    cb.textContent = `${UI[state.lang].certBannerPrefix} unlearn(#${exampleId}) in ${res.elapsedUs.toFixed(1)} µs · |W - W*| ≤ ${Number(res.certificate).toExponential(2)}`;
 
     renderLedger();
     runLiveRoute();
@@ -609,6 +673,25 @@
     document.querySelectorAll(".code-tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.codelang === state.codeLang);
     });
+  }
+
+  async function copyTextWithFeedback(text, onDone) {
+    try {
+      await navigator.clipboard.writeText(text);
+      onDone();
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        onDone();
+      } catch (_) {}
+      document.body.removeChild(ta);
+    }
   }
 
   function bindEvents() {
@@ -643,8 +726,20 @@
       runLiveRoute();
     });
 
+    $("toggle-tools-btn").addEventListener("click", () => {
+      state.showAllTools = !state.showAllTools;
+      if (state.lastDecision) renderToolBars(state.lastDecision);
+    });
+
+    $("clear-query-btn").addEventListener("click", () => {
+      const inp = $("query-input");
+      inp.value = "";
+      syncClearButton();
+      document.querySelectorAll(".preset-chip").forEach((c) => c.classList.remove("active"));
+      inp.focus();
+    });
+
     $("route-btn").addEventListener("click", () => {
-      // Clicking Route again on the same query cycles to the next NPC voice line when in Game NPC mode
       const curText = $("query-input").value.trim();
       if (SCENARIOS[state.scenarioIdx].npcMeta && curText && curText === state.lastNpcQuery && state.npcPool.length > 1) {
         state.npcPoolIdx = (state.npcPoolIdx + 1) % state.npcPool.length;
@@ -653,16 +748,21 @@
       }
       runLiveRoute();
     });
+
     $("npc-reroll-btn").addEventListener("click", () => {
       if (state.npcPool.length > 0) {
         state.npcPoolIdx = (state.npcPoolIdx + 1) % state.npcPool.length;
         updateNpcBubbleLine();
       }
     });
+
     $("query-input").addEventListener("input", () => {
+      syncClearButton();
       document.querySelectorAll(".preset-chip").forEach((c) => c.classList.remove("active"));
+      $("shadow-demo-hint").classList.add("hidden");
       runLiveRoute();
     });
+
     $("query-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") runLiveRoute();
     });
@@ -670,6 +770,7 @@
     $("sample-teach-btn").addEventListener("click", () => {
       const sc = SCENARIOS[state.scenarioIdx];
       if (!sc.sampleTeach) return;
+      $("ops-drawer").open = true;
       $("teach-tool-select").value = sc.sampleTeach.toolKey;
       $("teach-input").value = sc.sampleTeach.text[state.lang];
       $("teach-input").focus();
@@ -691,12 +792,38 @@
         renderCodeSnippet();
       });
     });
+
+    document.querySelectorAll(".install-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const cmd = chip.dataset.copy || "pip install spinarc";
+        const tag = chip.querySelector(".install-copy-tag");
+        copyTextWithFeedback(cmd, () => {
+          chip.classList.add("copied");
+          if (tag) tag.textContent = UI[state.lang].copiedBtn;
+          setTimeout(() => {
+            chip.classList.remove("copied");
+            if (tag) tag.textContent = UI[state.lang].copyBtn;
+          }, 1600);
+        });
+      });
+    });
+
+    $("copy-code-btn").addEventListener("click", () => {
+      const btn = $("copy-code-btn");
+      copyTextWithFeedback($("code-view").textContent || "", () => {
+        btn.textContent = UI[state.lang].copiedBtn;
+        setTimeout(() => {
+          btn.textContent = UI[state.lang].copyBtn;
+        }, 1600);
+      });
+    });
   }
 
   async function boot() {
     applyStaticStrings();
     renderScenarioTabs();
     renderScenarioBannerAndPresets();
+    syncDrawerDefault();
     bindEvents();
 
     try {

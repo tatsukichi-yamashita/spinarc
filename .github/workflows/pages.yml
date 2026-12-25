@@ -33,6 +33,7 @@ jobs:
           test -f docs/index.html
           test -f docs/styles.css
           test -f docs/app.js
+          test -f docs/og-card.png
           test -f docs/wasm/spinarc.js
           test -f docs/wasm/spinarc.wasm
           test -f docs/artifacts/spinarc_v1_4teacher_fusion.spnx.gz
